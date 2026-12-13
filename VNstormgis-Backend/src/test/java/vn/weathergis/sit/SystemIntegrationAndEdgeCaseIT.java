@@ -73,7 +73,9 @@ import vn.weathergis.common.AbstractPostGisIntegrationTest;
 @DisplayName("SystemIntegrationAndEdgeCaseIT — Full 4-Module SIT & Edge Cases (W6-02)")
 class SystemIntegrationAndEdgeCaseIT extends AbstractPostGisIntegrationTest {
 
-    private static final Instant NOW = Instant.parse("2026-11-18T02:00:00Z");
+    // The history endpoint filters to the last 24 hours. Freeze the fixture inside that window.
+    private static final Instant NOW =
+            Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
     private static final String MODEL = "w602-sit-model";
     private static final String GEMINI_PATH = "/v1beta/models/" + MODEL + ":generateContent";
     private static final String OWM_PATH = "/data/2.5/weather";

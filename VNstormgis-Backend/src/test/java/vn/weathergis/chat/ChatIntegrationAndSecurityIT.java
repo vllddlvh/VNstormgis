@@ -133,6 +133,8 @@ class ChatIntegrationAndSecurityIT extends AbstractPostGisIntegrationTest {
         registry.add("spring.data.redis.port", () -> REDIS.getFirstMappedPort());
         registry.add("spring.data.redis.timeout", () -> "500ms");
         registry.add("spring.data.redis.connect-timeout", () -> "1s");
+        // One scenario exhausts several independent minute buckets in a single simulated day.
+        registry.add("weathergis.chat.ratelimit.daily-limit", () -> "100");
         registry.add("weathergis.chat.ratelimit.trusted-proxies", () -> "127.0.0.1");
         registry.add("weathergis.ai.gemini.enabled", () -> "true");
         registry.add("weathergis.ai.gemini.api-key", () -> SECRET_API_KEY);
@@ -162,6 +164,7 @@ class ChatIntegrationAndSecurityIT extends AbstractPostGisIntegrationTest {
 
     @BeforeEach
     void isolateFixtures() {
+        jdbc.update("delete from chat_daily_quota");
         GEMINI.resetAll();
         redis.getConnectionFactory().getConnection().serverCommands().flushDb();
         Mockito.reset(messageRepository);

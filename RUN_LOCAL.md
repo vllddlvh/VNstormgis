@@ -54,7 +54,7 @@ Mở file `VNstormgis-Deployment/env/.env.local` bằng trình soạn thảo b�
 | `INTERNAL_SYNC_SECRET` | Đặt một chuỗi bí mật bất kỳ (ví dụ: `my-local-sync-secret-2026`) để gọi lệnh đồng bộ dữ liệu thủ công. |
 | `OPENWEATHERMAP_API_KEY` | Điền API Key OpenWeatherMap của bạn để tải số liệu mưa, gió, nhiệt độ thực tế. |
 | `ADMIN_API_KEY` | Chuỗi khóa quản trị để thêm/sửa/xóa ngưỡng cảnh báo qua API (có thể đặt chuỗi bất kỳ). |
-| `GEMINI_ENABLED` | Mặc định là `false`. Khi để `false`, cả tính năng **Cảnh báo** và **Trợ lý AI** vẫn hoạt động đầy đủ bằng cơ chế tự động tổng hợp tiếng Việt trực tiếp từ dữ liệu trạm đo trong PostGIS. Nếu muốn dùng mô hình Gemini thật, đổi thành `true` và điền thêm `GEMINI_API_KEY` cùng `GEMINI_MODEL` (ví dụ `gemini-2.5-flash`). |
+| `DEEPSEEK_API_KEY` | Khóa phía backend dùng cho chat và cảnh báo. Khi dùng DeepSeek, model mặc định là `deepseek-flash`. |
 
 > **Bảo mật:** File `.env.local` đã được cấu hình trong `.gitignore`, tuyệt đối không commit file chứa khóa thật lên Git.
 

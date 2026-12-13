@@ -307,7 +307,7 @@ class WeatherSyncServiceTest {
                         "test-internal-secret");
 
         WeatherSyncResult result =
-                controller.syncWeather("test-internal-secret").getBody().getData();
+                controller.syncWeather(null, "Bearer test-internal-secret").getBody().getData();
 
         assertThat(result.status()).isEqualTo("SUCCESS");
         assertThat(result.recordsProcessed()).isEqualTo(1);

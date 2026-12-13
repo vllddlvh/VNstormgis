@@ -14,6 +14,7 @@ import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import vn.weathergis.chat.port.ChatRateLimiter;
 import vn.weathergis.chat.ratelimit.ChatClientIpResolver;
+import vn.weathergis.chat.ratelimit.DailyChatQuota;
 import vn.weathergis.chat.ratelimit.RedisChatRateLimiter;
 
 /** Redis quota storage is independent of the optional read cache. */
@@ -23,6 +24,7 @@ public class ChatRateLimitConfig {
     ChatRateLimiter chatRateLimiter(
             LettuceConnectionFactory connectionFactory,
             ChatRateLimitProperties properties,
+            DailyChatQuota dailyQuota,
             MeterRegistry meters) {
         properties.validate();
         ChatClientIpResolver resolver = new ChatClientIpResolver(properties);
@@ -49,6 +51,10 @@ public class ChatRateLimitConfig {
                                 .build();
                     }
                 };
-        return new RedisChatRateLimiter(manager, resolver, properties, meters);
+        var minuteLimiter = new RedisChatRateLimiter(manager, resolver, properties, meters);
+        return key -> {
+            minuteLimiter.acquire(key);
+            dailyQuota.acquire(properties.getDailyLimit());
+        };
     }
 }

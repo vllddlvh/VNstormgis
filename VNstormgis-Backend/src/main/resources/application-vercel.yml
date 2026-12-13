@@ -1,0 +1,22 @@
+spring:
+  main:
+    lazy-initialization: true
+  datasource:
+    url: jdbc:postgresql://${PGHOST}/${PGDATABASE}?sslmode=require
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    hikari:
+      minimum-idle: 0
+      maximum-pool-size: 3
+  data:
+    redis:
+      url: ${REDIS_URL:${KV_URL}}
+
+weathergis:
+  cors:
+    extra-origin-patterns: https://${VERCEL_PROJECT_PRODUCTION_URL}
+  sync:
+    enabled: false
+  mail:
+    public-web-url: https://${VERCEL_PROJECT_PRODUCTION_URL}
+    public-api-url: https://${VERCEL_PROJECT_PRODUCTION_URL}

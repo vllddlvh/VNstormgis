@@ -7,7 +7,7 @@ import { ProblemDetail } from "@/types/api";
  */
 export const apiClient = axios.create({
   baseURL: "/api",
-  timeout: 10000,
+  timeout: Number(import.meta.env.VITE_API_TIMEOUT_MS) || 10000,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",

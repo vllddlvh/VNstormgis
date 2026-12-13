@@ -42,8 +42,9 @@ public class InternalSyncController {
     @Operation(summary = "Kích hoạt đồng bộ thời tiết OpenWeatherMap cho toàn bộ trạm active")
     @PostMapping("/weather")
     public ResponseEntity<ApiResponse<WeatherSyncResult>> syncWeather(
-            @RequestHeader(value = "X-Internal-Secret", required = false) String providedSecret) {
-        requireValidSecret(providedSecret);
+            @RequestHeader(value = "X-Internal-Secret", required = false) String providedSecret,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        requireValidSecret(providedSecret, authorization);
         WeatherSyncResult result = weatherSyncService.triggerWeatherSync(); // có thể ném 409
         return ResponseEntity.ok(
                 ApiResponse.ok(
@@ -58,8 +59,9 @@ public class InternalSyncController {
     @Operation(summary = "Kích hoạt đồng bộ bão nhiệt đới GDACS (SYS-RULE-001 active/dissipated)")
     @PostMapping("/storms")
     public ResponseEntity<ApiResponse<StormSyncResult>> syncStorms(
-            @RequestHeader(value = "X-Internal-Secret", required = false) String providedSecret) {
-        requireValidSecret(providedSecret);
+            @RequestHeader(value = "X-Internal-Secret", required = false) String providedSecret,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        requireValidSecret(providedSecret, authorization);
         StormSyncResult result = stormSyncService.triggerStormSync(); // có thể ném 409
         return ResponseEntity.ok(
                 ApiResponse.ok(
@@ -74,7 +76,12 @@ public class InternalSyncController {
     }
 
     /** Helper dùng chung 2 endpoint — fail-closed: thiếu/sai secret → 401 RFC 7807 SYN_401. */
-    private void requireValidSecret(String providedSecret) {
+    private void requireValidSecret(String providedSecret, String authorization) {
+        if (providedSecret == null
+                && authorization != null
+                && authorization.startsWith("Bearer ")) {
+            providedSecret = authorization.substring("Bearer ".length());
+        }
         if (expectedSecret == null
                 || expectedSecret.isBlank()
                 || providedSecret == null

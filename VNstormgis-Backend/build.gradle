@@ -81,6 +81,8 @@ spotless {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // The dev profile imports .env.local. Offline tests must only call their mock provider.
+    environment "DEEPSEEK_API_KEY", ""
     testLogging {
         events 'passed', 'skipped', 'failed'
         showStandardStreams = false

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": { "root": "VNstormgis-Frontend", "framework": "vite" },
+    "api": {
+      "root": "VNstormgis-Backend",
+      "runtime": "container",
+      "entrypoint": "Dockerfile.vercel"
+    }
+  },
+  "schedules": {
+    "weather-sync": { "schedule": "*/15 * * * *", "path": "/api/v1/internal/sync/weather" },
+    "storm-sync": { "schedule": "*/30 * * * *", "path": "/api/v1/internal/sync/storms" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/actuator/health", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

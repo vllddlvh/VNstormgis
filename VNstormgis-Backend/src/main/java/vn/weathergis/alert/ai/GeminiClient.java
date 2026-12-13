@@ -6,13 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.netty.channel.ChannelOption;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.MediaType;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -80,31 +78,14 @@ public class GeminiClient {
         } catch (RuntimeException e) {
             return result(job, null, Outcome.INVALID_FACTUAL_DATA, null, start, null);
         }
-        Map<String, Object> body =
-                Map.of(
-                        "systemInstruction",
-                        Map.of("parts", new Object[] {Map.of("text", instruction)}),
-                        "contents",
-                        new Object[] {
-                            Map.of("role", "user", "parts", new Object[] {Map.of("text", prompt)})
-                        },
-                        "generationConfig",
-                        Map.of(
-                                "temperature",
-                                0.2,
-                                "responseMimeType",
-                                "application/json",
-                                "candidateCount",
-                                1,
-                                "maxOutputTokens",
-                                properties.getMaxOutputTokens()));
         try {
             Response response =
-                    client.post()
-                            .uri("/v1beta/models/{model}:generateContent", properties.getModel())
-                            .header("x-goog-api-key", properties.getApiKey())
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .bodyValue(body)
+                    StructuredCompletion.request(
+                                    client,
+                                    properties,
+                                    instruction,
+                                    prompt,
+                                    properties.getMaxOutputTokens())
                             .exchangeToMono(
                                     r -> {
                                         int status = r.statusCode().value();
@@ -149,29 +130,13 @@ public class GeminiClient {
         try {
             JsonNode root = mapper.readTree(bytes);
             if (root == null) return new Response(null, Outcome.INVALID_RESPONSE, null, status);
-            String model =
-                    root.path("modelVersion").isTextual()
-                            ? root.path("modelVersion").asText()
-                            : null;
-            JsonNode feedback = root.path("promptFeedback").path("blockReason");
-            if (feedback.isTextual()
-                    && !feedback.asText().isBlank()
-                    && !feedback.asText().equals("BLOCK_REASON_UNSPECIFIED"))
-                return new Response(null, Outcome.BLOCKED, model, status);
-            JsonNode candidates = root.path("candidates");
-            if (!candidates.isArray() || candidates.size() != 1)
+            StructuredCompletion completion =
+                    StructuredCompletion.parse(root, properties.usesDeepSeek());
+            String model = completion.model();
+            if (completion.blocked()) return new Response(null, Outcome.BLOCKED, model, status);
+            if (completion.content() == null || completion.content().isBlank())
                 return new Response(null, Outcome.INVALID_RESPONSE, model, status);
-            JsonNode candidate = candidates.get(0);
-            String finish = candidate.path("finishReason").asText();
-            if (java.util.Set.of("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT")
-                    .contains(finish)) return new Response(null, Outcome.BLOCKED, model, status);
-            if (!finish.equals("STOP") || !candidate.path("content").path("parts").isArray())
-                return new Response(null, Outcome.INVALID_RESPONSE, model, status);
-            StringBuilder text = new StringBuilder();
-            for (JsonNode part : candidate.path("content").path("parts"))
-                if (!part.path("thought").asBoolean(false) && part.path("text").isTextual())
-                    text.append(part.path("text").asText());
-            JsonNode draft = mapper.readTree(text.toString());
+            JsonNode draft = mapper.readTree(completion.content());
             if (draft == null
                     || !draft.isObject()
                     || draft.size() != 2
@@ -207,7 +172,7 @@ public class GeminiClient {
             Integer status) {
         Duration duration = Duration.ofNanos(System.nanoTime() - start);
         LOG.info(
-                "Gemini draft job={} cycle={} model={} prompt={} durationMs={} outcome={} status={}",
+                "AI draft job={} cycle={} model={} prompt={} durationMs={} outcome={} status={}",
                 job == null ? null : job.jobId(),
                 job == null ? null : job.evaluationCycleId(),
                 properties.getModel(),

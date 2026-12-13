@@ -7,6 +7,21 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("weathergis.ai.gemini")
 public class GeminiProperties {
     private boolean enabled;
+    private String deepseekApiKey = "";
+    private String deepseekModel = "deepseek-flash";
+
+    public boolean usesDeepSeek() {
+        return deepseekApiKey != null && !deepseekApiKey.isBlank();
+    }
+
+    public void setDeepseekApiKey(String key) {
+        this.deepseekApiKey = key;
+    }
+
+    public void setDeepseekModel(String model) {
+        this.deepseekModel = model;
+    }
+
     private String apiKey = "";
     private String model = "";
     private String baseUrl = "https://generativelanguage.googleapis.com";
@@ -16,10 +31,10 @@ public class GeminiProperties {
     private int maxResponseBytes = 65536;
 
     public void validate() {
-        if (!enabled) return;
+        if (!isEnabled()) return;
         URI uri;
         try {
-            uri = URI.create(baseUrl);
+            uri = URI.create(getBaseUrl());
         } catch (RuntimeException e) {
             throw new IllegalStateException("Invalid Gemini base URL");
         }
@@ -27,10 +42,10 @@ public class GeminiProperties {
                 "localhost".equals(uri.getHost())
                         || "127.0.0.1".equals(uri.getHost())
                         || "::1".equals(uri.getHost());
-        if (apiKey == null
-                || apiKey.isBlank()
-                || model == null
-                || !model.matches("[A-Za-z0-9._-]+")
+        if (getApiKey() == null
+                || getApiKey().isBlank()
+                || getModel() == null
+                || !getModel().matches("[A-Za-z0-9._-]+")
                 || uri.getHost() == null
                 || uri.getUserInfo() != null
                 || uri.getQuery() != null
@@ -54,7 +69,7 @@ public class GeminiProperties {
     }
 
     public boolean isEnabled() {
-        return enabled;
+        return usesDeepSeek() || enabled;
     }
 
     public void setEnabled(boolean v) {
@@ -62,7 +77,7 @@ public class GeminiProperties {
     }
 
     public String getApiKey() {
-        return apiKey;
+        return usesDeepSeek() ? deepseekApiKey : apiKey;
     }
 
     public void setApiKey(String v) {
@@ -70,7 +85,7 @@ public class GeminiProperties {
     }
 
     public String getModel() {
-        return model;
+        return usesDeepSeek() ? deepseekModel : model;
     }
 
     public void setModel(String v) {
@@ -78,7 +93,7 @@ public class GeminiProperties {
     }
 
     public String getBaseUrl() {
-        return baseUrl;
+        return usesDeepSeek() ? "https://api.deepseek.com" : baseUrl;
     }
 
     public void setBaseUrl(String v) {

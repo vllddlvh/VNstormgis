@@ -148,3 +148,4 @@ scripts/fixtures/*
 !scripts/verify-week4-pipeline.sh
 !scripts/W4-08-RUNBOOK.md
 artifacts/
+.vercel

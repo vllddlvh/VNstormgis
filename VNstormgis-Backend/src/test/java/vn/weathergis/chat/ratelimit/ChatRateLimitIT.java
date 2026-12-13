@@ -90,6 +90,7 @@ class ChatRateLimitIT extends AbstractPostGisIntegrationTest {
 
     @DynamicPropertySource
     static void redisProperties(DynamicPropertyRegistry registry) {
+        registry.add("weathergis.chat.ratelimit.daily-limit", () -> "100");
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getFirstMappedPort());
         registry.add("spring.data.redis.timeout", () -> "500ms");
@@ -99,12 +100,14 @@ class ChatRateLimitIT extends AbstractPostGisIntegrationTest {
 
     @BeforeEach
     void clearRedis() {
+        jdbc.update("delete from chat_daily_quota");
         redis.getConnectionFactory().getConnection().serverCommands().flushDb();
         clearInvocations(replyGenerator);
     }
 
     @AfterEach
     void clearSessions() {
+        jdbc.update("delete from chat_daily_quota");
         jdbc.update("delete from chat_sessions where title like 'W505%'");
     }
 
@@ -209,6 +212,48 @@ class ChatRateLimitIT extends AbstractPostGisIntegrationTest {
             assertThat(statuses.stream().filter(code -> code == 429).count()).isEqualTo(5);
         }
         assertThat(messageCount(session)).isEqualTo(20);
+    }
+
+    @Test
+    void globalQuotaSurvivesSessionAndIpChanges() throws Exception {
+        jdbc.update(
+                "insert into chat_daily_quota values ((now() at time zone 'Asia/Ho_Chi_Minh')::date, 99)");
+        assertThat(send(newSession(), "198.51.100.21").getResponse().getStatus()).isEqualTo(200);
+        var denied = send(newSession(), "198.51.100.22").getResponse();
+        assertThat(denied.getStatus()).isEqualTo(429);
+        assertThat(Long.parseLong(denied.getHeader("Retry-After"))).isBetween(1L, 86400L);
+        assertThat(denied.getContentAsString(StandardCharsets.UTF_8)).contains("00:00");
+    }
+
+    @Test
+    void thirtyConcurrentAdmissionsPerVietnamCalendarDay() throws Exception {
+        var beforeMidnight = java.time.Instant.parse("2026-12-13T16:59:59Z");
+        var quota =
+                new DailyChatQuota(
+                        jdbc, java.time.Clock.fixed(beforeMidnight, java.time.ZoneOffset.UTC));
+        try (var pool = Executors.newFixedThreadPool(12)) {
+            var calls = new ArrayList<Callable<Boolean>>();
+            for (int i = 0; i < 45; i++) {
+                calls.add(
+                        () -> {
+                            try {
+                                quota.acquire(30);
+                                return true;
+                            } catch (ChatRateLimitedException denied) {
+                                assertThat(denied.getRetryAfterSeconds()).isEqualTo(1);
+                                return false;
+                            }
+                        });
+            }
+            int admitted = 0;
+            for (var result : pool.invokeAll(calls)) {
+                if (result.get()) admitted++;
+            }
+            assertThat(admitted).isEqualTo(30);
+        }
+        var midnight =
+                java.time.Clock.fixed(beforeMidnight.plusSeconds(1), java.time.ZoneOffset.UTC);
+        new DailyChatQuota(jdbc, midnight).acquire(30);
     }
 
     @Test
