@@ -145,14 +145,19 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             };
 
       const res = await subscriptionService.createSubscription(payload);
+      if (res.data.deliveryMode !== "SENT") {
+        setStatusMsg({
+          type: "error",
+          text: "Chưa gửi được mã OTP. Vui lòng thử lại sau.",
+        });
+        return;
+      }
       setPendingSub(res.data);
       setVerifiedSub(null);
+      setOtpInput("");
       setStatusMsg({
         type: "info",
-        text:
-          res.data.deliveryMode === "SENT"
-            ? `Đã gửi mã OTP 6 chữ số tới ${res.data.maskedEmail}. (Môi trường Local có thể mở http://localhost:8025 Mailpit để xem email ngay).`
-            : `Đã tạo yêu cầu xác thực cho ${res.data.maskedEmail} (chế độ Outbox Local — kiểm tra log backend hoặc khởi chạy container weathergis-mailpit).`,
+        text: `Đã gửi mã OTP 6 chữ số đến ${res.data.maskedEmail}. Nếu chưa thấy email, hãy kiểm tra mục Thư rác (Spam).`,
       });
     } catch (err) {
       setStatusMsg({
@@ -204,10 +209,17 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         id,
         unsubscribeToken,
       );
-      setStatusMsg({
-        type: "success",
-        text: `Đã gửi bản tin kiểm tra kết nối (kèm số liệu thời tiết thực tế PostGIS) tới ${res.data.maskedEmail}!`,
-      });
+      setStatusMsg(
+        res.data.deliveryMode === "SENT"
+          ? {
+              type: "success",
+              text: `Đã gửi bản tin kiểm tra đến ${res.data.maskedEmail}.`,
+            }
+          : {
+              type: "error",
+              text: "Chưa gửi được bản tin kiểm tra. Vui lòng thử lại sau.",
+            },
+      );
     } catch (err) {
       setStatusMsg({
         type: "error",
